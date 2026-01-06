@@ -1,0 +1,449 @@
+
+--
+-- Universal cleanup
+--
+drop policy if exists "Allow delete for own business" on "public"."suppliers";
+drop policy if exists "Allow update for own business" on "public"."suppliers";
+drop policy if exists "Allow insert for own business" on "public"."suppliers";
+drop policy if exists "Allow read for own business" on "public"."suppliers";
+drop policy if exists "Allow delete for own business" on "public"."purchases";
+drop policy if exists "Allow update for own business" on "public"."purchases";
+drop policy if exists "Allow insert for own business" on "public"."purchases";
+drop policy if exists "Allow read for own business" on "public"."purchases";
+drop policy if exists "Allow delete for own business" on "public"."products";
+drop policy if exists "Allow update for own business" on "public"."products";
+drop policy if exists "Allow insert for own business" on "public"."products";
+drop policy if exists "Allow read for own business" on "public"."products";
+drop policy if exists "Allow delete for own business" on "public"."invoices";
+drop policy if exists "Allow update for own business" on "public"."invoices";
+drop policy if exists "Allow insert for own business" on "public"."invoices";
+drop policy if exists "Allow read for own business" on "public"."invoices";
+drop policy if exists "Allow delete for own business" on "public"."expenses";
+drop policy if exists "Allow update for own business" on "public"."expenses";
+drop policy if exists "Allow insert for own business" on "public"."expenses";
+drop policy if exists "Allow read for own business" on "public"."expenses";
+drop policy if exists "Allow delete for own business" on "public"."employees";
+drop policy if exists "Allow update for own business" on "public"."employees";
+drop policy if exists "Allow insert for own business" on "public"."employees";
+drop policy if exists "Allow read for own business" on "public"."employees";
+drop policy if exists "Allow delete for own business" on "public"."clients";
+drop policy if exists "Allow update for own business" on "public"."clients";
+drop policy if exists "Allow insert for own business" on "public"."clients";
+drop policy if exists "Allow read for own business" on "public"."clients";
+drop policy if exists "Delete own business" on "public"."businesses";
+drop policy if exists "Update own business" on "public"."businesses";
+drop policy if exists "Create own business" on "public"."businesses";
+drop policy if exists "Read own businesses" on "public"."businesses";
+
+-- Drop indexes
+drop index if exists idx_business_owner;
+drop index if exists idx_products_business;
+drop index if exists idx_clients_business;
+drop index if exists idx_invoices_business;
+drop index if exists idx_employees_business;
+drop index if exists idx_expenses_business;
+drop index if exists idx_purchases_business;
+drop index if exists idx_suppliers_business;
+
+-- Drop tables in reverse order of creation
+drop table if exists "public"."suppliers" cascade;
+drop table if exists "public"."purchases" cascade;
+drop table if exists "public"."products" cascade;
+drop table if exists "public"."invoices" cascade;
+drop table if exists "public"."expenses" cascade;
+drop table if exists "public"."employees" cascade;
+drop table if exists "public"."clients" cascade;
+drop table if exists "public"."businesses" cascade;
+
+--
+-- businesses table
+--
+create table public.businesses (
+    id uuid default gen_random_uuid() not null,
+    created_at timestamp with time zone default now() not null,
+    owner_id uuid not null,
+    name text not null,
+    mobile text,
+    has_gst boolean default false,
+    gst_number text,
+    address text,
+    owner_name text,
+    pan_number text,
+    logo_url text,
+    website_url text,
+    instagram_url text,
+    facebook_url text,
+    x_url text,
+    bank_details jsonb,
+    subscription_plan text
+);
+alter table public.businesses
+add constraint businesses_pkey primary key (id);
+alter table public.businesses
+add constraint businesses_owner_id_fkey foreign key (owner_id) references auth.users (id) on delete cascade;
+
+--
+-- businesses RLS
+--
+alter table public.businesses enable row level security;
+create policy "Read own businesses" ON public.businesses FOR select using (auth.uid() = owner_id);
+create policy "Create own business" ON public.businesses FOR insert with check (auth.uid() = owner_id);
+create policy "Update own business" ON public.businesses FOR update using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
+create policy "Delete own business" ON public.businesses FOR delete using (auth.uid() = owner_id);
+
+
+--
+-- clients table
+--
+create table public.clients (
+    id uuid default gen_random_uuid() not null,
+    created_at timestamp with time zone default now() not null,
+    business_id uuid not null,
+    name text not null,
+    mobile text,
+    address text,
+    gstin text
+);
+alter table public.clients
+add constraint clients_pkey primary key (id);
+alter table public.clients
+add constraint clients_business_id_fkey foreign key (business_id) references public.businesses (id) on delete cascade;
+
+--
+-- clients RLS
+--
+alter table public.clients enable row level security;
+create policy "Allow read for own business" on public.clients for select using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow insert for own business" on public.clients for insert with check (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow update for own business" on public.clients for update using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+) with check (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow delete for own business" on public.clients for delete using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+
+
+--
+-- employees table
+--
+create table public.employees (
+    id uuid default gen_random_uuid() not null,
+    created_at timestamp with time zone default now() not null,
+    business_id uuid not null,
+    name text not null,
+    mobile text not null,
+    role text not null,
+    pin text not null,
+    salary_type text,
+    salary_amount numeric
+);
+alter table public.employees
+add constraint employees_pkey primary key (id);
+alter table public.employees
+add constraint employees_business_id_fkey foreign key (business_id) references public.businesses (id) on delete cascade;
+
+--
+-- employees RLS
+--
+alter table public.employees enable row level security;
+create policy "Allow read for own business" on public.employees for select using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow insert for own business" on public.employees for insert with check (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow update for own business" on public.employees for update using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+) with check (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow delete for own business" on public.employees for delete using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+
+
+--
+-- expenses table
+--
+create table public.expenses (
+    id uuid default gen_random_uuid() not null,
+    created_at timestamp with time zone default now() not null,
+    business_id uuid not null,
+    name text not null,
+    date date not null,
+    amount numeric not null,
+    payment_mode text,
+    notes text
+);
+alter table public.expenses
+add constraint expenses_pkey primary key (id);
+alter table public.expenses
+add constraint expenses_business_id_fkey foreign key (business_id) references public.businesses (id) on delete cascade;
+
+--
+-- expenses RLS
+--
+alter table public.expenses enable row level security;
+create policy "Allow read for own business" on public.expenses for select using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow insert for own business" on public.expenses for insert with check (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow update for own business" on public.expenses for update using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+) with check (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow delete for own business" on public.expenses for delete using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+
+--
+-- invoices table
+--
+create table public.invoices (
+    id uuid default gen_random_uuid() not null,
+    created_at timestamp with time zone default now() not null,
+    business_id uuid not null,
+    client_id uuid not null,
+    invoice_number text not null,
+    items jsonb,
+    subtotal numeric,
+    discount numeric,
+    total numeric,
+    payment_status text,
+    partial_amount_paid numeric
+);
+alter table public.invoices
+add constraint invoices_pkey primary key (id);
+alter table public.invoices
+add constraint invoices_business_id_fkey foreign key (business_id) references public.businesses (id) on delete cascade;
+alter table public.invoices
+add constraint invoices_client_id_fkey foreign key (client_id) references public.clients (id) on delete cascade;
+
+--
+-- invoices RLS
+--
+alter table public.invoices enable row level security;
+create policy "Allow read for own business" on public.invoices for select using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow insert for own business" on public.invoices for insert with check (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow update for own business" on public.invoices for update using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+) with check (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow delete for own business" on public.invoices for delete using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+
+
+--
+-- products table
+--
+create table public.products (
+    id uuid default gen_random_uuid() not null,
+    created_at timestamp with time zone default now() not null,
+    business_id uuid not null,
+    name text not null,
+    unit text,
+    purchase_price numeric,
+    sale_price numeric,
+    hsn_code text,
+    gst_rate numeric
+);
+alter table public.products
+add constraint products_pkey primary key (id);
+alter table public.products
+add constraint products_business_id_fkey foreign key (business_id) references public.businesses (id) on delete cascade;
+
+--
+-- products RLS
+--
+alter table public.products enable row level security;
+create policy "Allow read for own business" on public.products for select using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow insert for own business" on public.products for insert with check (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow update for own business" on public.products for update using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+) with check (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow delete for own business" on public.products for delete using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+
+
+--
+-- purchases table
+--
+create table public.purchases (
+    id uuid default gen_random_uuid() not null,
+    created_at timestamp with time zone default now() not null,
+    business_id uuid not null,
+    supplier_id uuid,
+    product_name text not null,
+    quantity integer not null,
+    purchase_price numeric not null,
+    sale_price numeric,
+    date date not null,
+    payment_status text,
+    hsn_code text,
+    partial_amount numeric
+);
+alter table public.purchases
+add constraint purchases_pkey primary key (id);
+alter table public.purchases
+add constraint purchases_business_id_fkey foreign key (business_id) references public.businesses (id) on delete cascade;
+
+--
+-- purchases RLS
+--
+alter table public.purchases enable row level security;
+create policy "Allow read for own business" on public.purchases for select using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow insert for own business" on public.purchases for insert with check (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow update for own business" on public.purchases for update using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+) with check (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow delete for own business" on public.purchases for delete using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+
+--
+-- suppliers table
+--
+create table public.suppliers (
+    id uuid default gen_random_uuid() not null,
+    created_at timestamp with time zone default now() not null,
+    business_id uuid not null,
+    name text not null,
+    mobile text,
+    address text,
+    gstin text
+);
+alter table public.suppliers
+add constraint suppliers_pkey primary key (id);
+alter table public.suppliers
+add constraint suppliers_business_id_fkey foreign key (business_id) references public.businesses (id) on delete cascade;
+alter table public.purchases add constraint purchases_supplier_id_fkey foreign key (supplier_id) references public.suppliers (id) on delete set null;
+
+
+--
+-- suppliers RLS
+--
+alter table public.suppliers enable row level security;
+create policy "Allow read for own business" on public.suppliers for select using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow insert for own business" on public.suppliers for insert with check (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow update for own business" on public.suppliers for update using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+) with check (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+create policy "Allow delete for own business" on public.suppliers for delete using (
+    business_id in (
+        select id from public.businesses where owner_id = auth.uid()
+    )
+);
+
+--
+-- Add performance indexes
+--
+create index idx_business_owner on public.businesses(owner_id);
+create index idx_products_business on public.products(business_id);
+create index idx_clients_business on public.clients(business_id);
+create index idx_invoices_business on public.invoices(business_id);
+create index idx_employees_business on public.employees(business_id);
+create index idx_expenses_business on public.expenses(business_id);
+create index idx_purchases_business on public.purchases(business_id);
+create index idx_suppliers_business on public.suppliers(business_id);
